@@ -1,0 +1,22 @@
+{
+  "name": "company-rating-clustering-platform",
+  "version": "1.0.0",
+  "description": "Frontend workspace for Company Rating & Clustering Analytics Platform",
+  "scripts": {
+    "dev": "cd Clustering-company-main && npm run dev",
+    "build": "cd Clustering-company-main && npm run build",
+    "start": "cd Clustering-company-main && npm run start",
+    "install-deps": "cd Clustering-company-main && npm install"
+  },
+  "workspaces": [
+    "Clustering-company-main"
+  ],
+  "keywords": [
+    "clustering",
+    "company-rating", 
+    "react",
+    "typescript",
+    "analytics"
+  ],
+  "license": "MIT"
+}
