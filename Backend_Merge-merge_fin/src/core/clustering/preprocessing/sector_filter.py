@@ -25,7 +25,7 @@ except ImportError:
         return iterable
 
 from . import io
-from src.core.clustering.data_structure.sector_trie import (
+from .sector_trie import (
     build_adjacency_from_file,
     tokens_from_sector_id,
 )
@@ -166,8 +166,8 @@ def _debug_log(message: str, level: str = "debug") -> None:
             logger.debug(message)
 
 
-def _print_log(message: str, force: bool = False) -> None:
-    """In message ra màn hình, luôn hiện nếu force=True hoặc debug mode bật."""
+def _print_progress(message: str, force: bool = False) -> None:
+    """Print progress messages; always show if force=True or debug mode is enabled."""
     if force or GLOBAL_DEBUG_MODE:
         print(message)
         sys.stdout.flush()
@@ -203,7 +203,7 @@ def _restore_thread_mode(original_omp: Optional[str]) -> None:
         _debug_log(f"⚠️ Failed to restore OMP_NUM_THREADS: {e}", "warning")
 
 
-def _process_company_batch(batch_data: Tuple[List[Tuple[str, List[str]]], Set[str], int]) -> Dict[str, any]:
+def _process_company_batch_for_sector_matches(batch_data: Tuple[List[Tuple[str, List[str]]], Set[str], int]) -> Dict[str, any]:
     """Xử lý một batch các công ty để tìm matches với sector keys.
     
     Args:
@@ -267,24 +267,24 @@ def filter_companies_by_sectors(
     """
     start_time = time.time()
     sector_list = list(sector_ids)
-    _print_log(f"🚀 Starting company filtering with {len(sector_list)} sector IDs", force=True)
+    _print_progress(f"🚀 Starting company filtering with {len(sector_list)} sector IDs", force=True)
     
     names_json = names_json_path or io.names_json_path()
     targets = collect_sector_keys(sector_list, names_json_path=names_json)
     if not targets:
-        _print_log("❌ No targets found after collecting sector keys", force=True)
+        _print_progress("❌ No targets found after collecting sector keys", force=True)
         return []
     
-    _print_log(f"🎯 Collected {len(targets)} target sector keys", force=True)
+    _print_progress(f"🎯 Collected {len(targets)} target sector keys", force=True)
 
     match_map = _load_company_matches()
     if not match_map:
-        _print_log("❌ No company matches found", force=True)
+        _print_progress("❌ No company matches found", force=True)
         return []
 
     # Chuyển dict thành list các tuple để dễ chia batch
     company_items = list(match_map.items())
-    _print_log(f"📊 Loaded {len(company_items)} companies from match map", force=True)
+    _print_progress(f"📊 Loaded {len(company_items)} companies from match map", force=True)
     
     # Sử dụng global config nếu không được chỉ định
     if num_batches is None:
@@ -294,11 +294,11 @@ def filter_companies_by_sectors(
         
     # Tính batch_size dựa trên số lượng batch
     batch_size = max(1, len(company_items) // num_batches) if num_batches > 0 else len(company_items)
-    _print_log(f"⚙️ Config - Batches: {num_batches}, Processes: {num_processes}, Batch size: {batch_size}", force=True)
+    _print_progress(f"⚙️ Config - Batches: {num_batches}, Processes: {num_processes}, Batch size: {batch_size}", force=True)
     
     if not use_multiprocessing or len(company_items) < num_batches:
         # Xử lý tuần tự nếu không dùng multiprocessing hoặc dữ liệu nhỏ
-        _print_log("🔄 Using sequential processing", force=True)
+        _print_progress("🔄 Using sequential processing", force=True)
         
         # Thiết lập single thread mode cho sequential processing
         _set_single_thread_mode()
@@ -313,7 +313,7 @@ def filter_companies_by_sectors(
                     break
         
         end_time = time.time()
-        _print_log(f"✅ Sequential processing completed - Found {matches_found} matches in {end_time - start_time:.3f}s", force=True)
+        _print_progress(f"✅ Sequential processing completed - Found {matches_found} matches in {end_time - start_time:.3f}s", force=True)
         return results
 
     # ==========================================================================
@@ -321,7 +321,7 @@ def filter_companies_by_sectors(
     # ==========================================================================
     
     # Chia thành các batch với batch_id
-    _print_log(f"📦 Creating {num_batches} batches...", force=True)
+    _print_progress(f"📦 Creating {num_batches} batches...", force=True)
     batches = []
     for i in range(0, len(company_items), batch_size):
         batch = company_items[i:i + batch_size]
@@ -332,7 +332,7 @@ def filter_companies_by_sectors(
     if num_processes is None:
         num_processes = min(mp.cpu_count(), len(batches))
     
-    _print_log(f"🔄 Starting multiprocessing with {num_processes} processes", force=True)
+    _print_progress(f"🔄 Starting multiprocessing with {num_processes} processes", force=True)
     print("=" * 70)
     
     results = []
@@ -345,7 +345,7 @@ def filter_companies_by_sectors(
         with concurrent.futures.ProcessPoolExecutor(max_workers=num_processes) as executor:
             # CREATE MAPPING DICTIONARY
             future_to_batch = {
-                executor.submit(_process_company_batch, batch_data): batch_data[2]  # batch_id
+                executor.submit(_process_company_batch_for_sector_matches, batch_data): batch_data[2]  # batch_id
                 for batch_data in batches
             }
             
@@ -393,24 +393,24 @@ def filter_companies_by_sectors(
         
         # Summary
         print("\n" + "=" * 70)
-        _print_log("✅ MULTIPROCESSING COMPLETE!", force=True)
-        _print_log(f"   - Total matches found: {total_matches}", force=True)
-        _print_log(f"   - Total processing time: {mp_processing_time:.3f}s", force=True)
-        _print_log(f"   - Average time per batch: {mp_processing_time/len(batches):.3f}s", force=True)
+        _print_progress("✅ MULTIPROCESSING COMPLETE!", force=True)
+        _print_progress(f"   - Total matches found: {total_matches}", force=True)
+        _print_progress(f"   - Total processing time: {mp_processing_time:.3f}s", force=True)
+        _print_progress(f"   - Average time per batch: {mp_processing_time/len(batches):.3f}s", force=True)
         
         if GLOBAL_DEBUG_MODE and batch_stats:
-            _print_log("📊 BATCH DETAILS:", force=True)
+            _print_progress("📊 BATCH DETAILS:", force=True)
             for stat in batch_stats:
-                _print_log(f"   - Batch {stat.get('batch_id', 'N/A')}: PID {stat.get('process_id', 'N/A')}, "
-                          f"Matches: {stat.get('matches_found', 0)}, "
-                          f"Time: {stat.get('processing_time', 0):.3f}s", force=True)
+                _print_progress(f"   - Batch {stat.get('batch_id', 'N/A')}: PID {stat.get('process_id', 'N/A')}, "
+                                f"Matches: {stat.get('matches_found', 0)}, "
+                                f"Time: {stat.get('processing_time', 0):.3f}s", force=True)
         
         print("=" * 70)
             
     except Exception as e:
         # Fallback về xử lý tuần tự nếu multiprocessing thất bại
-        _print_log(f"❌ Multiprocessing failed: {str(e)}", force=True)
-        _print_log("🔄 Falling back to sequential processing", force=True)
+        _print_progress(f"❌ Multiprocessing failed: {str(e)}", force=True)
+        _print_progress("🔄 Falling back to sequential processing", force=True)
         
         # Thiết lập single thread mode ngay khi fallback
         _set_single_thread_mode()
@@ -424,7 +424,7 @@ def filter_companies_by_sectors(
 
     end_time = time.time()
     total_time = end_time - start_time
-    _print_log(f"🏁 Company filtering completed - Total time: {total_time:.3f}s, Results: {len(results)}", force=True)
+    _print_progress(f"🏁 Company filtering completed - Total time: {total_time:.3f}s, Results: {len(results)}", force=True)
     return results
 __all__ = [
     "collect_sector_keys",

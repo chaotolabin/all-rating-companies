@@ -1,10 +1,11 @@
+
+
 import json
-import csv
 from pathlib import Path
 from typing import Any, Dict, List, Optional, Tuple
 
 
-ROOT = Path(__file__).resolve().parents[4]
+ROOT = Path(__file__).resolve().parents[0]
 DATA_DIR = ROOT / "data/data_cluster"
 
 # Auto-detect base directory for IO: prefer data/ if it exists; otherwise, fallback to ROOT
@@ -251,7 +252,7 @@ def get_ma_nganh(taxcode: str) -> str:
 
 
 __all__ = [
-    "get_embedding",
+    "",
     "get_vector_quy_mo",
     "get_ma_nganh",
     "get_match_paths",

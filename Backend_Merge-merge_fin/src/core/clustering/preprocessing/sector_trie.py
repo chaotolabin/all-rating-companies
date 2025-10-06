@@ -9,12 +9,12 @@ def new_node() -> Dict:
 
 
 def _is_child_key(k: str) -> bool:
-    """Check if a key is a child key (not name or embedding)."""
+    """Return True if a key corresponds to a child node (not metadata fields)."""
     return k not in {"name", "embedding"}
 
 
 def _dfs_trie_builder(root: Dict, path: List[str], node: Dict) -> None:
-    """DFS helper for building trie from names tree."""
+    """Depth-first traversal helper for building a trie from a names tree."""
     # Insert path itself as a valid endpoint
     if path:
         insert_path(root, path)
@@ -44,8 +44,10 @@ def exists_exact(root: Dict, tokens: List[str], debug: bool = False) -> bool:
 
 
 def node_exists(root: Dict, tokens: List[str], debug: bool = False) -> bool:
+    """Return True if the token path exists in the trie (regardless of end flag)."""
     node = root
-    print('processing', tokens)
+    if debug:
+        print('processing', tokens)
     for tok in tokens:
         child = node["children"].get(tok)
         if debug:
@@ -109,7 +111,7 @@ def find_by_sector_id(root: Dict, sector_id: str, debug: bool = False) -> List[s
 
 
 def _dfs_render_ascii(lines: List[str], node: Dict, prefix: str, depth: int) -> None:
-    """DFS helper for rendering ASCII subtrie."""
+    """Depth-first traversal helper for rendering an ASCII subtrie."""
     if depth < 0:
         return
     children = node.get("children", {})

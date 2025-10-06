@@ -15,10 +15,8 @@ Returns:
 from typing import List, Tuple, Optional, Dict, Any, Set
 import csv
 
-from src.core.clustering.pre_processing import io
-from src.core.clustering.pre_processing import build_names
-from src.core.clustering.pre_processing import company_matching
-from src.core.clustering.pre_processing import get_base_data
+from . import io
+from . import get_base_data
 
 
 try:
@@ -27,45 +25,29 @@ except Exception as exc:  # pragma: no cover - environment dependent
     raise RuntimeError("numpy is required for build_matrices; please install it (pip install numpy)") from exc
 
 
-def ensure_artifacts() -> None:
-    """Ensure names.json and company_matching.jsonl exist; run builders if needed."""
-    names_path = io.names_json_path()
-    match_path = io.company_matching_jsonl_path()
-
-    if not names_path.exists():
-        # create names.json by running build_names
-        build_names.main()
-
-    if not match_path.exists():
-        # build matching depends on names.json; run matcher
-        company_matching.main()
-
 
 def build_matrices(tax_iterable: Optional[object] = None) -> Tuple["np.ndarray", "np.ndarray", "np.ndarray"]:
-    """Build and return ([V*lamda, Q], taxcodes).
+    """Build and return (V, Q, taxcodes).
 
     V: list of sector embedding vectors (list[float])
     Q: list of scale vectors (list[float])
     taxcodes: list of taxcode strings corresponding to rows in V and Q
     """
     # If a tax_iterable is passed, build matrices from it; otherwise read files
+    
+    
     if tax_iterable is None:
-        ensure_artifacts()
 
         # prefer CSV as the default source of taxcodes
         rows = io.read_csv_rows(io.company_csv_path())
         if rows:
+           
             # build tax_list from CSV and delegate
             tax_list = tax_list_from_csv(io.company_csv_path())
             V, Q, taxcodes = build_matrices_from_taxlist(tax_list)
-            # write invalid companies (present in CSV but filtered out due to missing V/Q)
-            try:
-                kept_set = set(map(str, taxcodes.tolist() if hasattr(taxcodes, 'tolist') else list(taxcodes)))
-                invalid_set = {t for t in tax_list if t and t not in kept_set}
-                _write_invalid_from_csv(invalid_set)
-            except Exception:
-                pass
+            
         else:
+            
             # fallback: iterate company_matching.jsonl (legacy behavior)
             V: List[List[float]] = []
             Q: List[List[float]] = []
@@ -88,10 +70,13 @@ def build_matrices(tax_iterable: Optional[object] = None) -> Tuple["np.ndarray",
                 except Exception:
                     # if len() fails, treat as non-empty
                     pass
-
+                
                 V.append(emb)
                 Q.append(vec)
+
+                
                 taxcodes.append(taxcode)
+
     else:
         # delegate iterable handling to the helper to avoid duplicate logic
         V, Q, taxcodes = build_matrices_from_taxlist(tax_iterable)
@@ -108,9 +93,6 @@ def build_matrices(tax_iterable: Optional[object] = None) -> Tuple["np.ndarray",
                         provided_list.append(str(t).strip())
                 else:
                     provided_list.append(str(it).strip())
-            kept_set = set(map(str, taxcodes.tolist() if hasattr(taxcodes, 'tolist') else list(taxcodes)))
-            invalid_set = {t for t in provided_list if t and t not in kept_set}
-            _write_invalid_from_csv(invalid_set)
         except Exception:
             pass
 
@@ -208,54 +190,6 @@ def build_matrices_from_taxlist(tax_iterable) -> Tuple["np.ndarray", "np.ndarray
         Q = np.array(Q_list, dtype=float)
         taxcodes = np.array(kept, dtype=object)
     return V, Q, taxcodes
-
-
-def _write_invalid_from_csv(invalid_taxcodes: Set[str]) -> None:
-    """Write rows of invalid taxcodes to a CSV in the base dir with the same columns
-    as the source v2_tiny_ratio.csv. Overwrites file each run. Silent if CSV missing.
-    """
-    if not invalid_taxcodes:
-        # nothing to write
-        return
-    csv_path = io.company_csv_path()
-    if not csv_path.exists():
-        return
-    rows = io.read_csv_rows(csv_path)
-    if not rows:
-        return
-    # determine tax field and header order
-    fnames = list(rows[0].keys())
-    lower = [f.lower() for f in fnames]
-    tax_field = None
-    try:
-        tax_field = fnames[lower.index("taxcode")]
-    except ValueError:
-        for f, lf in zip(fnames, lower):
-            if "tax" in lf:
-                tax_field = f
-                break
-    if not tax_field:
-        return
-    # filter rows
-    to_write: List[Dict[str, Any]] = []
-    seen: Set[str] = set()
-    for r in rows:
-        tax = str((r.get(tax_field) or "")).strip()
-        if not tax or tax not in invalid_taxcodes or tax in seen:
-            continue
-        to_write.append(r)
-        seen.add(tax)
-    if not to_write:
-        return
-    out_path = io.base_dir() / "invalid_companies.csv"
-    try:
-        with out_path.open("w", encoding="utf-8", newline="") as f:
-            writer = csv.DictWriter(f, fieldnames=fnames)
-            writer.writeheader()
-            writer.writerows(to_write)
-    except Exception:
-        # silent fail by design
-        pass
 
 
 def tax_list_from_csv(csv_path, tax_field: Optional[str] = None, sector_field: Optional[str] = None, sector_values: Optional[object] = None) -> List[str]:

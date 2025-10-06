@@ -9,35 +9,35 @@ import csv
 from typing import Iterable, Iterator, Dict, Any, List
 
 
-ROOT = Path(__file__).resolve().parents[4]
-DATA_DIR = ROOT / "data/data_cluster"
+PROJECT_ROOT = Path(__file__).resolve().parents[4]
+DATA_CLUSTER_DIR = PROJECT_ROOT / "data/data_cluster"
 
 # prefer data/ if it exists
-BASE_DIR = DATA_DIR if DATA_DIR.exists() else ROOT
+DATA_BASE_DIR = DATA_CLUSTER_DIR if DATA_CLUSTER_DIR.exists() else PROJECT_ROOT
 
 
 def base_dir() -> Path:
-    return BASE_DIR
+    return DATA_BASE_DIR
 
 
 def input_name_txt() -> Path:
-    return BASE_DIR / "name.txt"
+    return DATA_BASE_DIR / "name.txt"
 
 
 def input_embedding_txt() -> Path:
-    return BASE_DIR / "embedding.txt"
+    return DATA_BASE_DIR / "embedding.txt"
 
 
 def names_json_path() -> Path:
-    return BASE_DIR / "names.json"
+    return DATA_BASE_DIR / "names.json"
 
 
 def company_csv_path() -> Path:
-    return BASE_DIR / "ratio.csv"
+    return DATA_BASE_DIR / "ratio_cleaned_2024.csv"
 
 
 def company_matching_jsonl_path() -> Path:
-    return BASE_DIR / "company_matching.jsonl"
+    return DATA_BASE_DIR / "company_matching.jsonl"
 
 
 def write_json(path: Path, obj: Any, **kwargs) -> None:
